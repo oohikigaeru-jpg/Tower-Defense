@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mini Tower Defense</title>
+  <style>
+    :root { color-scheme: dark; --bg:#151717; --panel:#222725; --line:#465047; --text:#eef5ec; --muted:#abb8aa; --gold:#e9b949; --blue:#6ab6f8; --red:#e65f5c; }
+    * { box-sizing: border-box; }
+    html, body { margin:0; min-height:100%; background:radial-gradient(circle at 20% 10%, #26312c 0 18%, transparent 38%), var(--bg); color:var(--text); font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+    body { display:grid; place-items:center; padding:18px; }
+    .app { width:min(1180px,100%); display:grid; grid-template-columns:minmax(0,820px) 320px; gap:14px; align-items:start; }
+    .game-shell,.side { border:1px solid var(--line); background:color-mix(in srgb,var(--panel) 92%,black); box-shadow:0 18px 50px rgba(0,0,0,.28); }
+    .game-shell { padding:10px; border-radius:8px; }
+    .topbar { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px; margin-bottom:10px; }
+    .stat { min-width:0; padding:9px 10px; border:1px solid #3e4a42; border-radius:6px; background:#1b201d; }
+    .stat span { display:block; color:var(--muted); font-size:12px; line-height:1.1; }
+    .stat strong { display:block; margin-top:4px; font-size:18px; line-height:1; font-variant-numeric:tabular-nums; }
+    canvas { width:100%; aspect-ratio:4/3; display:block; border:1px solid #59645b; border-radius:6px; background:#2f3c33; cursor:crosshair; }
+    .side { border-radius:8px; padding:14px; display:grid; gap:12px; }
+    h1 { margin:0; font-size:22px; letter-spacing:0; }
+    .sub { margin:-4px 0 0; color:var(--muted); font-size:13px; line-height:1.45; }
+    .tools { display:grid; gap:8px; }
+    .tower-btn,.command { width:100%; min-height:48px; display:grid; grid-template-columns:36px 1fr auto; gap:10px; align-items:center; border:1px solid #465047; border-radius:6px; background:#1b201d; color:var(--text); padding:7px 9px; font:inherit; text-align:left; cursor:pointer; }
+    .tower-btn:hover,.command:hover { border-color:#798a7c; }
+    .tower-btn.active { outline:2px solid var(--gold); outline-offset:1px; }
+    .tower-btn:disabled,.command:disabled { opacity:.45; cursor:not-allowed; }
+    .icon { width:34px; height:34px; border-radius:50%; display:grid; place-items:center; font-weight:800; color:#111; }
+    .gun { background:var(--gold); } .ice { background:var(--blue); } .bomb { background:#f07f5a; }
+    .label strong { display:block; font-size:14px; line-height:1.1; }
+    .label span { display:block; color:var(--muted); font-size:12px; margin-top:3px; }
+    .cost { color:var(--gold); font-weight:800; font-variant-numeric:tabular-nums; }
+    .commands { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+    .command { display:flex; justify-content:center; min-height:42px; text-align:center; font-weight:700; }
+    .command.on { border-color:var(--gold); color:var(--gold); }
+    .panel { border:1px solid #3e4a42; border-radius:6px; background:#1b201d; padding:11px; min-height:88px; }
+    .panel h2 { margin:0 0 8px; font-size:15px; }
+    .panel p { margin:0; color:var(--muted); line-height:1.45; font-size:13px; }
+    .upgrade-row { display:grid; grid-template-columns:1fr auto; align-items:center; gap:8px; margin-top:10px; }
+    .small { color:var(--muted); font-size:12px; line-height:1.45; }
+    .toast { min-height:20px; color:var(--gold); font-size:13px; line-height:1.35; }
+    @media (max-width:900px) { body{padding:10px;} .app{grid-template-columns:1fr;} .topbar{grid-template-columns:repeat(3,minmax(0,1fr));} }
+    @media (max-width:520px) { .topbar{grid-template-columns:repeat(2,minmax(0,1fr));} .commands{grid-template-columns:1fr;} .tower-btn{grid-template-columns:34px 1fr 54px;} .stat strong{font-size:16px;} }
+  </style>
+</head>
+<body>
+  <main class="app" aria-label="ミニタワーディフェンス">
+    <section class="game-shell">
+      <div class="topbar">
+        <div class="stat"><span>ライフ</span><strong id="lives">18</strong></div>
+        <div class="stat"><span>コイン</span><strong id="coins">105</strong></div>
+        <div class="stat"><span>ウェーブ</span><strong id="wave">0</strong></div>
+        <div class="stat"><span>スコア</span><strong id="score">0</strong></div>
+        <div class="stat"><span>敵</span><strong id="enemies">0</strong></div>
+      </div>
+      <canvas id="game" width="800" height="600" aria-label="ゲーム盤面"></canvas>
+    </section>
+    <aside class="side">
+      <div><h1>Mini Tower Defense</h1><p class="sub">手動でも自動でもウェーブを進められます。Lv5タワーは特殊能力を解放します。</p></div>
+      <div class="tools" aria-label="タワー選択">
+        <button class="tower-btn active" data-type="gun"><span class="icon gun">G</span><span class="label"><strong>ガンタワー</strong><span>Lv5: 連鎖弾で追加の敵を撃つ</span></span><span class="cost">35</span></button>
+        <button class="tower-btn" data-type="ice"><span class="icon ice">I</span><span class="label"><strong>アイスタワー</strong><span>Lv5: 凍結で敵を一瞬止める</span></span><span class="cost">45</span></button>
+        <button class="tower-btn" data-type="bomb"><span class="icon bomb">B</span><span class="label"><strong>ボムタワー</strong><span>Lv5: 炎上で継続ダメージ</span></span><span class="cost">60</span></button>
+      </div>
+      <div class="commands">
+        <button id="startWave" class="command">ウェーブ開始</button>
+        <button id="autoWave" class="command">自動 OFF</button>
+        <button id="pause" class="command">一時停止</button>
+      </div>
+      <section class="panel" id="selection"><h2>選択中</h2><p>タワーを選んでから、道ではないマスをクリックしてください。</p></section>
+      <p class="toast" id="toast"></p><p class="small">5ウェーブごとにボスが出現します。自動ONでは敵が全滅すると少し待って次のウェーブが始まります。</p>
+    </aside>
+  </main>
+<script>
+const canvas=document.getElementById("game"),ctx=canvas.getContext("2d");
+const ui={lives:document.getElementById("lives"),coins:document.getElementById("coins"),wave:document.getElementById("wave"),score:document.getElementById("score"),enemies:document.getElementById("enemies"),selection:document.getElementById("selection"),toast:document.getElementById("toast"),startWave:document.getElementById("startWave"),autoWave:document.getElementById("autoWave"),pause:document.getElementById("pause"),buttons:[...document.querySelectorAll(".tower-btn")]};
+const W=canvas.width,H=canvas.height,grid=40,path=[{x:-20,y:300},{x:120,y:300},{x:120,y:140},{x:300,y:140},{x:300,y:420},{x:500,y:420},{x:500,y:220},{x:700,y:220},{x:700,y:360},{x:830,y:360}];
+const towerStats={gun:{name:"ガンタワー",cost:35,range:118,rate:.32,damage:18,color:"#e9b949",special:"連鎖弾: 近くの敵2体にも追加ダメージ"},ice:{name:"アイスタワー",cost:45,range:105,rate:.7,damage:8,slow:.55,color:"#6ab6f8",special:"凍結: 対象と周囲を一瞬停止"},bomb:{name:"ボムタワー",cost:60,range:126,rate:1.05,damage:28,splash:54,color:"#f07f5a",special:"炎上: 爆風内の敵に継続ダメージ"}};
+let selectedType="gun",selectedTower=null,towers=[],enemies=[],shots=[],sparks=[];
+let state={lives:18,coins:105,wave:0,score:0,spawning:false,spawnTimer:0,spawned:0,toSpawn:0,autoWave:false,autoTimer:0,paused:false,gameOver:false,won:false,toastTimer:0,last:performance.now()};
+function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
+function showToast(text){ui.toast.textContent=text;state.toastTimer=2.2}
+function pointToSegmentDistance(p,a,b){const dx=b.x-a.x,dy=b.y-a.y,len=dx*dx+dy*dy,t=len?Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/len)):0;return Math.hypot(p.x-(a.x+t*dx),p.y-(a.y+t*dy))}
+function onPath(p,padding=31){for(let i=0;i<path.length-1;i++)if(pointToSegmentDistance(p,path[i],path[i+1])<padding)return true;return false}
+function gridSnap(value){return Math.floor(value/grid)*grid+grid/2}
+function getMouse(evt){const rect=canvas.getBoundingClientRect();return{x:(evt.clientX-rect.left)*(canvas.width/rect.width),y:(evt.clientY-rect.top)*(canvas.height/rect.height)}}
+function makeEnemy(isBoss=false){const wave=state.wave,hp=isBoss?560+wave*118:82+wave*30;return{x:path[0].x,y:path[0].y,node:1,hp,maxHp:hp,speed:(47+wave*3.4)*(isBoss?.7:1),reward:isBoss?22+wave*2:4+Math.floor(wave*.65),slowTimer:0,freezeTimer:0,burnTimer:0,burnDps:0,escaped:false,isBoss}}
+function readyForWave(){return !state.spawning&&enemies.length===0&&!state.gameOver&&!state.won}
+function startWave(){if(state.gameOver||state.won)return;if(state.spawning||enemies.length){showToast("まだ敵が残っています。");return}state.wave++;state.toSpawn=9+state.wave*3+Math.floor(state.wave/4)+(state.wave%5===0?1:0);state.spawned=0;state.spawnTimer=.2;state.autoTimer=0;state.spawning=true;showToast(state.wave%5===0?"ウェーブ "+state.wave+": ボス接近":"ウェーブ "+state.wave+" 開始")}
+function placeTower(p){const stats=towerStats[selectedType],pos={x:gridSnap(p.x),y:gridSnap(p.y)};if(pos.x<20||pos.x>W-20||pos.y<20||pos.y>H-20)return;if(onPath(pos)){showToast("道の上には置けません。");return}if(towers.some(t=>dist(t,pos)<36)){showToast("タワー同士が近すぎます。");return}if(state.coins<stats.cost){showToast("コインが足りません。");return}state.coins-=stats.cost;selectedTower={type:selectedType,x:pos.x,y:pos.y,level:1,cooldown:0};towers.push(selectedTower);updateSelection()}
+function upgradeSelected(){if(!selectedTower)return;const cost=30+selectedTower.level*28;if(state.coins<cost){showToast("アップグレードのコインが足りません。");return}state.coins-=cost;selectedTower.level++;showToast(selectedTower.level===5?towerStats[selectedTower.type].special+" 解放":"タワーを強化しました。");updateSelection()}
+function sellSelected(){if(!selectedTower)return;const base=towerStats[selectedTower.type].cost;state.coins+=Math.floor((base+selectedTower.level*20)*.55);towers=towers.filter(t=>t!==selectedTower);selectedTower=null;updateSelection()}
+function updateSelection(){if(!selectedTower){const s=towerStats[selectedType];ui.selection.innerHTML='<h2>選択中</h2><p>'+s.name+': '+s.cost+'コイン。Lv5で「'+s.special+'」を解放します。</p>';return}const s=towerStats[selectedTower.type],nextCost=30+selectedTower.level*28,power=selectedTower.level>=5?'特殊: '+s.special:'Lv5で特殊能力解放';ui.selection.innerHTML='<h2>'+s.name+' Lv.'+selectedTower.level+'</h2><p>射程 '+Math.round(s.range+selectedTower.level*8)+' / 威力 '+Math.round(s.damage*(1+selectedTower.level*.23))+'<br>'+power+'</p><div class="upgrade-row"><button class="command" id="upgrade">強化 '+nextCost+'</button><button class="command" id="sell">売却</button></div>';document.getElementById("upgrade").addEventListener("click",upgradeSelected);document.getElementById("sell").addEventListener("click",sellSelected)}
+function updateUi(){ui.lives.textContent=state.lives;ui.coins.textContent=state.coins;ui.wave.textContent=state.wave;ui.score.textContent=state.score;ui.enemies.textContent=enemies.length+(state.toSpawn-state.spawned);ui.startWave.disabled=!readyForWave();ui.autoWave.textContent=state.autoWave?"自動 ON":"自動 OFF";ui.autoWave.classList.toggle("on",state.autoWave);ui.pause.textContent=state.paused?"再開":"一時停止";for(const btn of ui.buttons){const cost=towerStats[btn.dataset.type].cost;btn.disabled=state.coins<cost&&selectedType!==btn.dataset.type}}
+function damageEnemy(enemy,amount){enemy.hp-=amount;if(enemy.hp<=0){state.coins+=enemy.reward;state.score+=enemy.reward*10;sparks.push({x:enemy.x,y:enemy.y,r:5,life:.45,color:"#f5d76e"});return true}return false}
+function hitEnemy(tower,target,damage){const base=towerStats[tower.type];if(tower.type==="ice"&&tower.level>=5){target.freezeTimer=Math.max(target.freezeTimer,.38);target.slowTimer=Math.max(target.slowTimer,1.6);for(const enemy of enemies){if(enemy!==target&&dist(enemy,target)<=52){enemy.freezeTimer=Math.max(enemy.freezeTimer,.25);enemy.slowTimer=Math.max(enemy.slowTimer,1.2);damageEnemy(enemy,damage*.35)}}sparks.push({x:target.x,y:target.y,r:58,life:.22,color:"rgba(106,182,248,.35)"})}if(base.slow)target.slowTimer=Math.max(target.slowTimer,1.15+tower.level*.15);if(base.splash){const splash=base.splash+(tower.level>=5?24:0);sparks.push({x:target.x,y:target.y,r:splash,life:.22,color:tower.level>=5?"rgba(255,138,75,.55)":"rgba(240,127,90,.45)"});for(const enemy of enemies){if(enemy.hp>0&&dist(enemy,target)<=splash){damageEnemy(enemy,damage*(enemy===target?1:.55));if(tower.level>=5&&enemy.hp>0){enemy.burnTimer=Math.max(enemy.burnTimer,2.4);enemy.burnDps=Math.max(enemy.burnDps,7+tower.level*2)}}}}else{damageEnemy(target,damage);if(tower.type==="gun"&&tower.level>=5){let chains=enemies.filter(e=>e!==target&&e.hp>0&&dist(e,target)<=95).sort((a,b)=>dist(a,target)-dist(b,target)).slice(0,2);for(const enemy of chains){damageEnemy(enemy,damage*.45);shots.push({x:target.x,y:target.y,tx:enemy.x,ty:enemy.y,life:.14,color:"#f5d76e"})}}}}
+function update(dt){if(state.paused||state.gameOver||state.won)return;if(state.toastTimer>0){state.toastTimer-=dt;if(state.toastTimer<=0)ui.toast.textContent=""}if(state.autoWave&&readyForWave()){state.autoTimer+=dt;if(state.autoTimer>=2.2)startWave()}else if(!readyForWave()){state.autoTimer=0}if(state.spawning){state.spawnTimer-=dt;if(state.spawnTimer<=0&&state.spawned<state.toSpawn){enemies.push(makeEnemy(state.wave%5===0&&state.spawned===state.toSpawn-1));state.spawned++;state.spawnTimer=Math.max(.3,.82-state.wave*.04)}if(state.spawned>=state.toSpawn)state.spawning=false}for(const enemy of enemies){if(enemy.burnTimer>0){enemy.burnTimer-=dt;damageEnemy(enemy,enemy.burnDps*dt)}const target=path[enemy.node],freeze=enemy.freezeTimer>0,slow=freeze?0:(enemy.slowTimer>0?.55:1),step=enemy.speed*slow*dt,dx=target.x-enemy.x,dy=target.y-enemy.y,d=Math.hypot(dx,dy);if(enemy.freezeTimer>0)enemy.freezeTimer-=dt;if(!freeze){if(d<=step){enemy.x=target.x;enemy.y=target.y;enemy.node++;if(enemy.node>=path.length)enemy.escaped=true}else{enemy.x+=dx/d*step;enemy.y+=dy/d*step}}if(enemy.slowTimer>0)enemy.slowTimer-=dt}for(const enemy of enemies.filter(e=>e.escaped)){state.lives-=enemy.isBoss?5:1;sparks.push({x:W-20,y:enemy.y,r:enemy.isBoss?24:12,life:.35,color:"#e65f5c"})}enemies=enemies.filter(e=>!e.escaped&&e.hp>0);for(const tower of towers){const base=towerStats[tower.type],range=base.range+tower.level*8;tower.cooldown-=dt;if(tower.cooldown>0)continue;const target=enemies.filter(e=>e.hp>0&&dist(tower,e)<=range).sort((a,b)=>b.node-a.node||dist(b,path[b.node])-dist(a,path[a.node]))[0];if(!target)continue;const damage=base.damage*(1+tower.level*.23);tower.cooldown=base.rate*Math.max(.64,1-tower.level*.065);shots.push({x:tower.x,y:tower.y,tx:target.x,ty:target.y,life:.12,color:base.color});hitEnemy(tower,target,damage)}enemies=enemies.filter(e=>e.hp>0);shots=shots.filter(s=>(s.life-=dt)>0);sparks=sparks.filter(s=>(s.life-=dt)>0);if(state.lives<=0){state.lives=0;state.gameOver=true;showToast("防衛失敗。リロードで再挑戦できます。")}if(state.wave>=12&&!state.spawning&&enemies.length===0){state.won=true;showToast("防衛成功。全12ウェーブを突破しました。")}}
+function drawPath(){ctx.lineCap="round";ctx.lineJoin="round";ctx.lineWidth=58;ctx.strokeStyle="#94764d";ctx.beginPath();ctx.moveTo(path[0].x,path[0].y);for(const p of path.slice(1))ctx.lineTo(p.x,p.y);ctx.stroke();ctx.lineWidth=42;ctx.strokeStyle="#b89763";ctx.stroke();ctx.lineWidth=3;ctx.strokeStyle="rgba(255,255,255,.18)";ctx.stroke()}
+function drawGrid(){ctx.strokeStyle="rgba(255,255,255,.05)";ctx.lineWidth=1;for(let x=0;x<=W;x+=grid){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke()}for(let y=0;y<=H;y+=grid){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}}
+function drawTower(tower){const s=towerStats[tower.type],selected=tower===selectedTower,elite=tower.level>=5;ctx.save();if(selected){ctx.strokeStyle="rgba(233,185,73,.34)";ctx.lineWidth=2;ctx.beginPath();ctx.arc(tower.x,tower.y,s.range+tower.level*8,0,Math.PI*2);ctx.stroke()}ctx.fillStyle="#131615";ctx.beginPath();ctx.arc(tower.x,tower.y,elite?21:18,0,Math.PI*2);ctx.fill();ctx.fillStyle=s.color;ctx.beginPath();ctx.arc(tower.x,tower.y,elite?15:13,0,Math.PI*2);ctx.fill();if(elite){ctx.strokeStyle="#f5d76e";ctx.lineWidth=3;ctx.stroke()}ctx.fillStyle="#101312";ctx.font="bold 13px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(tower.type[0].toUpperCase(),tower.x,tower.y);ctx.fillStyle="#eef5ec";ctx.font="bold 10px system-ui";ctx.fillText(tower.level,tower.x+16,tower.y-14);ctx.restore()}
+function drawEnemy(enemy){ctx.save();const r=enemy.isBoss?23:14,w=enemy.isBoss?58:36;ctx.fillStyle=enemy.freezeTimer>0?"#d7f4ff":enemy.slowTimer>0?"#89d8ff":enemy.burnTimer>0?"#ff9a4d":enemy.isBoss?"#9b5cf0":"#e65f5c";ctx.beginPath();ctx.arc(enemy.x,enemy.y,r,0,Math.PI*2);ctx.fill();ctx.strokeStyle=enemy.isBoss?"#f5d76e":"#2b1515";ctx.lineWidth=enemy.isBoss?4:3;ctx.stroke();if(enemy.isBoss){ctx.fillStyle="#f5d76e";ctx.font="bold 14px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("B",enemy.x,enemy.y)}ctx.fillStyle="#111";ctx.fillRect(enemy.x-w/2,enemy.y-r-12,w,6);ctx.fillStyle=enemy.isBoss?"#f5d76e":"#60c77b";ctx.fillRect(enemy.x-w/2,enemy.y-r-12,w*Math.max(0,enemy.hp/enemy.maxHp),6);ctx.restore()}
+function draw(){ctx.clearRect(0,0,W,H);ctx.fillStyle="#314039";ctx.fillRect(0,0,W,H);drawGrid();drawPath();for(const spark of sparks){ctx.globalAlpha=Math.max(0,spark.life*2.5);ctx.fillStyle=spark.color;ctx.beginPath();ctx.arc(spark.x,spark.y,spark.r*(1+.8*(1-spark.life)),0,Math.PI*2);ctx.fill();ctx.globalAlpha=1}for(const tower of towers)drawTower(tower);for(const enemy of enemies)drawEnemy(enemy);ctx.lineWidth=4;ctx.lineCap="round";for(const shot of shots){ctx.globalAlpha=Math.max(0,shot.life*8);ctx.strokeStyle=shot.color;ctx.beginPath();ctx.moveTo(shot.x,shot.y);ctx.lineTo(shot.tx,shot.ty);ctx.stroke();ctx.globalAlpha=1}if(state.gameOver||state.won||state.paused){ctx.fillStyle="rgba(12,14,13,.64)";ctx.fillRect(0,0,W,H);ctx.fillStyle="#eef5ec";ctx.font="bold 42px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(state.won?"DEFENSE COMPLETE":state.gameOver?"GAME OVER":"PAUSED",W/2,H/2)}}
+function loop(now){const dt=Math.min(.05,(now-state.last)/1000);state.last=now;update(dt);draw();updateUi();requestAnimationFrame(loop)}
+ui.buttons.forEach(btn=>btn.addEventListener("click",()=>{selectedType=btn.dataset.type;selectedTower=null;ui.buttons.forEach(b=>b.classList.toggle("active",b===btn));updateSelection()}));
+ui.startWave.addEventListener("click",startWave);ui.autoWave.addEventListener("click",()=>{state.autoWave=!state.autoWave;state.autoTimer=0;showToast(state.autoWave?"自動ウェーブ ON":"自動ウェーブ OFF")});ui.pause.addEventListener("click",()=>{if(state.gameOver||state.won)return;state.paused=!state.paused});
+canvas.addEventListener("click",evt=>{if(state.gameOver||state.won)return;const p=getMouse(evt),tower=towers.find(t=>dist(t,p)<22);if(tower){selectedTower=tower;updateSelection()}else placeTower(p)});
+updateSelection();requestAnimationFrame(loop);
+</script>
+</body>
+</html>
